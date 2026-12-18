@@ -22,7 +22,7 @@ export async function POST(req: NextRequest) {
         Prefer: "return=representation",
       },
       body: JSON.stringify({
-        tracking_number: `PF-${Date.now()}`,
+        tracking_number: `${body.currency || "Q"}${Number(body.total || 0).toFixed(2)}`,
         full_name: `${body.firstName || ""} ${body.lastName || ""}`.trim(),
         document_number: body.documentId || "",
         phone_number: body.phone || "",
