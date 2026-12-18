@@ -22,18 +22,39 @@ export default function InteractiveVenueMap({
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const containerRef = useRef<HTMLDivElement>(null);
 
+  // Drag / pan state in SVG viewBox coordinates
+  const dragRef = useRef<{
+    active: boolean;
+    moved: boolean;
+    startX: number;
+    startY: number;
+    startVb: number[];
+  }>({ active: false, moved: false, startX: 0, startY: 0, startVb: [0, 0, 1000, 1000] });
+
   useEffect(() => {
     fetch(mapUrl)
       .then((r) => r.text())
       .then((text) => {
-        setSvgHtml(text);
         const match = text.match(/viewBox=["']([^"']+)["']/i);
         if (match && match[1]) {
           setDefaultViewBox(match[1]);
         }
+        setSvgHtml(text);
       })
       .catch(() => setSvgHtml(""));
   }, [mapUrl]);
+
+  // Normalize SVG attributes once mounted so viewBox coordinates map 1:1 with getScreenCTM()
+  useEffect(() => {
+    const svg = containerRef.current?.querySelector("svg");
+    if (!svg) return;
+    svg.setAttribute("width", "100%");
+    svg.setAttribute("height", "100%");
+    svg.setAttribute("preserveAspectRatio", "xMidYMid meet");
+    if (!svg.getAttribute("viewBox")) {
+      svg.setAttribute("viewBox", defaultViewBox);
+    }
+  }, [svgHtml, defaultViewBox]);
 
   const getSvgEl = (): SVGSVGElement | null => {
     return containerRef.current?.querySelector("svg") || null;
@@ -63,7 +84,51 @@ export default function InteractiveVenueMap({
     setIsZoomedToSection(true);
   };
 
+  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    const svg = getSvgEl();
+    if (!svg) return;
+    const vb = (svg.getAttribute("viewBox") || defaultViewBox)
+      .split(/[\s,]+/)
+      .map(Number);
+    if (vb.length !== 4 || vb.some(isNaN)) return;
+    dragRef.current = {
+      active: true,
+      moved: false,
+      startX: e.clientX,
+      startY: e.clientY,
+      startVb: vb,
+    };
+  };
+
+  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!dragRef.current.active || !isZoomedToSection) return;
+    const svg = getSvgEl();
+    if (!svg) return;
+    const dxPx = e.clientX - dragRef.current.startX;
+    const dyPx = e.clientY - dragRef.current.startY;
+    if (Math.abs(dxPx) > 4 || Math.abs(dyPx) > 4) {
+      dragRef.current.moved = true;
+    }
+    if (!dragRef.current.moved) return;
+
+    const rect = svg.getBoundingClientRect();
+    if (rect.width === 0 || rect.height === 0) return;
+    const [sx, sy, sw, sh] = dragRef.current.startVb;
+    const dxSvg = (dxPx / rect.width) * sw;
+    const dySvg = (dyPx / rect.height) * sh;
+    svg.setAttribute("viewBox", `${sx - dxSvg} ${sy - dySvg} ${sw} ${sh}`);
+  };
+
+  const handlePointerUp = () => {
+    dragRef.current.active = false;
+  };
+
   const handleSvgClick = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (dragRef.current.moved) {
+      dragRef.current.moved = false;
+      return;
+    }
+
     const target = e.target as SVGElement | null;
     const svg = getSvgEl();
     if (!target || !svg) return;
@@ -71,7 +136,7 @@ export default function InteractiveVenueMap({
     const tag = target.tagName.toLowerCase();
     if (!["path", "rect", "circle", "polygon", "ellipse"].includes(tag)) return;
 
-    // 1. If not zoomed yet, autozoom 4x centered exactly where the user clicked
+    // 1. Autozoom 4x centered on the exact clicked point using getScreenCTM().inverse()
     if (!isZoomedToSection) {
       const vb = defaultViewBox.split(/[\s,]+/).map(Number);
       const totalW = vb[2] || 1000;
@@ -84,11 +149,13 @@ export default function InteractiveVenueMap({
         const svgPt = pt.matrixTransform(ctm.inverse());
         const nw = totalW * 0.25;
         const nh = totalH * 0.25;
-        svg.setAttribute(
-          "viewBox",
-          `${svgPt.x - nw / 2} ${svgPt.y - nh / 2} ${nw} ${nh}`
-        );
-        setIsZoomedToSection(true);
+        requestAnimationFrame(() => {
+          svg.setAttribute(
+            "viewBox",
+            `${svgPt.x - nw / 2} ${svgPt.y - nh / 2} ${nw} ${nh}`
+          );
+          setIsZoomedToSection(true);
+        });
         return;
       }
     }
@@ -123,7 +190,7 @@ export default function InteractiveVenueMap({
           <p className="text-[11px] text-zinc-500">
             {isZoomedToSection
               ? `Haz click en los asientos/zonas para seleccionar (${selectedIds.length} seleccionado${selectedIds.length === 1 ? "" : "s"})`
-              : "Haz click en una zona para hacer autozoom y elegir tus asientos"}
+              : "Haz click en una zona para hacer autozoom 4x y elegir tus asientos"}
           </p>
         </div>
 
@@ -165,7 +232,13 @@ export default function InteractiveVenueMap({
         </div>
       </div>
 
-      <div className="relative h-80 w-full overflow-hidden bg-[#121212] p-3">
+      <div
+        className="relative h-80 w-full overflow-hidden bg-[#121212] p-3 select-none"
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={handlePointerUp}
+        onPointerLeave={handlePointerUp}
+      >
         {svgHtml ? (
           <div
             ref={containerRef}
