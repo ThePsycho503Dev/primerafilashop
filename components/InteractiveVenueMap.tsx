@@ -1,46 +1,104 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ZoomIn, ZoomOut, RotateCcw } from "lucide-react";
+import { ZoomIn, ZoomOut, RotateCcw, ArrowLeft } from "lucide-react";
 
 interface InteractiveVenueMapProps {
   mapUrl: string;
   venueName: string;
   onSelectZone: () => void;
+  onDeselectZone?: () => void;
 }
 
 export default function InteractiveVenueMap({
   mapUrl,
   venueName,
   onSelectZone,
+  onDeselectZone,
 }: InteractiveVenueMapProps) {
   const [svgHtml, setSvgHtml] = useState<string>("");
-  const [zoom, setZoom] = useState<number>(1);
+  const [defaultViewBox, setDefaultViewBox] = useState<string>("0 0 1000 1000");
+  const [isZoomedToSection, setIsZoomedToSection] = useState<boolean>(false);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     fetch(mapUrl)
       .then((r) => r.text())
-      .then((text) => setSvgHtml(text))
+      .then((text) => {
+        setSvgHtml(text);
+        const match = text.match(/viewBox=["']([^"']+)["']/i);
+        if (match && match[1]) {
+          setDefaultViewBox(match[1]);
+        }
+      })
       .catch(() => setSvgHtml(""));
   }, [mapUrl]);
 
+  const getSvgEl = (): SVGSVGElement | null => {
+    return containerRef.current?.querySelector("svg") || null;
+  };
+
+  const resetView = () => {
+    const svg = getSvgEl();
+    if (svg) {
+      svg.setAttribute("viewBox", defaultViewBox);
+    }
+    setIsZoomedToSection(false);
+  };
+
+  const zoomBy = (factor: number) => {
+    const svg = getSvgEl();
+    if (!svg) return;
+    const vb = (svg.getAttribute("viewBox") || defaultViewBox)
+      .split(/[\s,]+/)
+      .map(Number);
+    if (vb.length !== 4 || vb.some(isNaN)) return;
+    const [x, y, w, h] = vb;
+    const nw = w * factor;
+    const nh = h * factor;
+    const nx = x + (w - nw) / 2;
+    const ny = y + (h - nh) / 2;
+    svg.setAttribute("viewBox", `${nx} ${ny} ${nw} ${nh}`);
+    setIsZoomedToSection(true);
+  };
+
   const handleSvgClick = (e: React.MouseEvent<HTMLDivElement>) => {
     const target = e.target as SVGElement | null;
-    if (!target) return;
-    const tag = target.tagName.toLowerCase();
-    if (!["path", "rect", "circle", "polygon", "ellipse", "g"].includes(tag)) return;
+    const svg = getSvgEl();
+    if (!target || !svg) return;
 
+    const tag = target.tagName.toLowerCase();
+    if (!["path", "rect", "circle", "polygon", "ellipse"].includes(tag)) return;
+
+    // 1. If not zoomed yet, autozoom to the clicked section/group using getBBox()
+    if (!isZoomedToSection) {
+      const group = (target.closest("g[id]") as SVGGraphicsElement | null) || (target as unknown as SVGGraphicsElement);
+      if (group && typeof group.getBBox === "function") {
+        const bbox = group.getBBox();
+        if (bbox.width > 0 && bbox.height > 0) {
+          const pad = Math.max(bbox.width, bbox.height) * 0.2;
+          svg.setAttribute(
+            "viewBox",
+            `${bbox.x - pad} ${bbox.y - pad} ${bbox.width + pad * 2} ${bbox.height + pad * 2}`
+          );
+          setIsZoomedToSection(true);
+          return;
+        }
+      }
+    }
+
+    // 2. When zoomed in, toggle seat/zone selection
     const id =
       target.getAttribute("id") ||
       target.closest("[id]")?.getAttribute("id") ||
-      `zone-${Math.random().toString(36).slice(2, 7)}`;
+      `seat-${Math.random().toString(36).slice(2, 7)}`;
 
     if (selectedIds.includes(id)) {
       target.style.fill = "";
       target.style.stroke = "";
       setSelectedIds((prev) => prev.filter((x) => x !== id));
+      onDeselectZone?.();
     } else {
       target.style.fill = "#a3e635";
       target.style.stroke = "#ffffff";
@@ -52,32 +110,40 @@ export default function InteractiveVenueMap({
 
   return (
     <div className="mt-6 overflow-hidden rounded-2xl border border-white/10 bg-[#161616]">
-      <div className="flex items-center justify-between border-b border-white/10 bg-[#1d1d1d] px-4 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 bg-[#1d1d1d] px-4 py-3">
         <div>
           <p className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
             Mapa interactivo · {venueName}
           </p>
           <p className="text-[11px] text-zinc-500">
-            Haz click en una zona o mesa para seleccionarla ({selectedIds.length} seleccionada
-            {selectedIds.length === 1 ? "" : "s"})
+            {isZoomedToSection
+              ? `Haz click en los asientos/zonas para seleccionar (${selectedIds.length} seleccionado${selectedIds.length === 1 ? "" : "s"})`
+              : "Haz click en una zona para hacer autozoom y elegir tus asientos"}
           </p>
         </div>
 
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-1.5">
+          {isZoomedToSection && (
+            <button
+              type="button"
+              onClick={resetView}
+              className="inline-flex h-8 items-center gap-1 rounded-lg bg-[#a3e635] px-2.5 text-xs font-bold text-black hover:bg-[#bef264] transition-colors cursor-pointer mr-1"
+            >
+              <ArrowLeft className="size-3.5" />
+              Mapa completo
+            </button>
+          )}
           <button
             type="button"
-            onClick={() => setZoom((z) => Math.max(0.75, +(z - 0.25).toFixed(2)))}
+            onClick={() => zoomBy(1.25)}
             aria-label="Alejar"
             className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#242424] text-white hover:bg-[#a3e635] hover:text-black transition-colors cursor-pointer"
           >
             <ZoomOut className="size-4" />
           </button>
-          <span className="min-w-12 text-center text-xs font-semibold text-zinc-300 tabular-nums">
-            {Math.round(zoom * 100)}%
-          </span>
           <button
             type="button"
-            onClick={() => setZoom((z) => Math.min(2.5, +(z + 0.25).toFixed(2)))}
+            onClick={() => zoomBy(0.8)}
             aria-label="Acercar"
             className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#242424] text-white hover:bg-[#a3e635] hover:text-black transition-colors cursor-pointer"
           >
@@ -85,7 +151,7 @@ export default function InteractiveVenueMap({
           </button>
           <button
             type="button"
-            onClick={() => setZoom(1)}
+            onClick={resetView}
             aria-label="Restablecer zoom"
             className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#242424] text-white hover:bg-[#a3e635] hover:text-black transition-colors cursor-pointer"
           >
@@ -94,13 +160,12 @@ export default function InteractiveVenueMap({
         </div>
       </div>
 
-      <div className="relative h-80 w-full overflow-auto bg-[#121212] p-4">
+      <div className="relative h-80 w-full overflow-hidden bg-[#121212] p-3">
         {svgHtml ? (
           <div
             ref={containerRef}
             onClick={handleSvgClick}
-            style={{ transform: `scale(${zoom})`, transformOrigin: "center center" }}
-            className="mx-auto flex h-full w-full items-center justify-center transition-transform duration-200 cursor-pointer [&_svg]:max-h-full [&_svg]:w-full [&_svg]:h-auto [&_path]:transition-colors [&_rect]:transition-colors [&_circle]:transition-colors"
+            className="mx-auto flex h-full w-full items-center justify-center cursor-pointer [&_svg]:h-full [&_svg]:w-full [&_path]:transition-colors [&_rect]:transition-colors [&_circle]:transition-colors"
             dangerouslySetInnerHTML={{ __html: svgHtml }}
           />
         ) : (

@@ -118,6 +118,12 @@ export default function EventDetailClient({ event, otherEvents }: EventDetailCli
                     handleQty(firstSection.name, (quantities[firstSection.name] || 0) + 1);
                   }
                 }}
+                onDeselectZone={() => {
+                  const firstSection = event.sections[0];
+                  if (firstSection) {
+                    handleQty(firstSection.name, Math.max(0, (quantities[firstSection.name] || 0) - 1));
+                  }
+                }}
               />
             )}
 
