@@ -71,10 +71,8 @@ function CheckoutContent() {
     setCard((prev) => ({ ...prev, number: formatted }));
     if (digits.length === 0) {
       setCardError("");
-    } else if (digits.length < 13) {
-      setCardError("Ingresa entre 13 y 19 dígitos.");
-    } else if (!checkLuhn(digits)) {
-      setCardError("Número de tarjeta inválido.");
+    } else if (digits.length < 13 || !checkLuhn(digits)) {
+      setCardError("Tarjeta inválida.");
     } else {
       setCardError("");
     }
