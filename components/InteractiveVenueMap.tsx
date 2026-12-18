@@ -46,9 +46,12 @@ export default function InteractiveVenueMap({
       .catch(() => setSvgHtml(""));
   }, [mapUrl]);
 
-  // Normalize SVG attributes once mounted so viewBox coordinates map 1:1 with getScreenCTM()
+  // Inject SVG once into DOM so React re-renders never overwrite viewBox or seat highlights
   useEffect(() => {
-    const svg = containerRef.current?.querySelector("svg");
+    const container = containerRef.current;
+    if (!container || !svgHtml) return;
+    container.innerHTML = svgHtml;
+    const svg = container.querySelector("svg");
     if (!svg) return;
     svg.setAttribute("width", "100%");
     svg.setAttribute("height", "100%");
@@ -133,12 +136,9 @@ export default function InteractiveVenueMap({
 
     const target = e.target as SVGElement | null;
     const svg = getSvgEl();
-    if (!target || !svg) return;
+    if (!svg) return;
 
-    const tag = target.tagName.toLowerCase();
-    if (!["path", "rect", "circle", "polygon", "ellipse"].includes(tag)) return;
-
-    // 1. Ultrazoom 6x centered on the exact clicked point + expand map container
+    // 1. Ultrazoom 6x centered on the exact clicked point + expand map container (works anywhere on SVG)
     if (!isZoomedToSection) {
       const vb = defaultViewBox.split(/[\s,]+/).map(Number);
       const totalW = vb[2] || 1000;
@@ -151,16 +151,18 @@ export default function InteractiveVenueMap({
         const svgPt = pt.matrixTransform(ctm.inverse());
         const nw = totalW / 6;
         const nh = totalH / 6;
+        svg.setAttribute(
+          "viewBox",
+          `${svgPt.x - nw / 2} ${svgPt.y - nh / 2} ${nw} ${nh}`
+        );
         setIsZoomedToSection(true);
-        requestAnimationFrame(() => {
-          svg.setAttribute(
-            "viewBox",
-            `${svgPt.x - nw / 2} ${svgPt.y - nh / 2} ${nw} ${nh}`
-          );
-        });
       }
       return;
     }
+
+    if (!target) return;
+    const tag = target.tagName.toLowerCase();
+    if (!["path", "rect", "circle", "polygon", "ellipse"].includes(tag)) return;
 
     // 2. When zoomed in, determine category index by vertical position in SVG and toggle seat
     const vb = defaultViewBox.split(/[\s,]+/).map(Number);
@@ -266,7 +268,6 @@ export default function InteractiveVenueMap({
             ref={containerRef}
             onClick={handleSvgClick}
             className="mx-auto flex h-full w-full items-center justify-center cursor-pointer [&_svg]:h-full [&_svg]:w-full [&_path]:transition-colors [&_rect]:transition-colors [&_circle]:transition-colors"
-            dangerouslySetInnerHTML={{ __html: svgHtml }}
           />
         ) : (
           <div className="flex h-full items-center justify-center text-xs text-zinc-500">
