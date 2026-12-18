@@ -71,13 +71,17 @@ export default function InteractiveVenueMap({
     const tag = target.tagName.toLowerCase();
     if (!["path", "rect", "circle", "polygon", "ellipse"].includes(tag)) return;
 
-    // 1. If not zoomed yet, autozoom to the clicked section/group using getBBox()
+    // 1. If not zoomed yet, autozoom to the clicked element/section using getBBox()
     if (!isZoomedToSection) {
-      const group = (target.closest("g[id]") as SVGGraphicsElement | null) || (target as unknown as SVGGraphicsElement);
-      if (group && typeof group.getBBox === "function") {
-        const bbox = group.getBBox();
-        if (bbox.width > 0 && bbox.height > 0) {
-          const pad = Math.max(bbox.width, bbox.height) * 0.2;
+      const svgVb = (svg.getAttribute("viewBox") || defaultViewBox).split(/[\s,]+/).map(Number);
+      const totalW = svgVb[2] || 1000;
+      const totalH = svgVb[3] || 1000;
+
+      const el = target as unknown as SVGGraphicsElement;
+      if (el && typeof el.getBBox === "function") {
+        const bbox = el.getBBox();
+        if (bbox.width > 0 && bbox.height > 0 && bbox.width < totalW * 0.85 && bbox.height < totalH * 0.85) {
+          const pad = Math.max(bbox.width, bbox.height) * 0.25;
           svg.setAttribute(
             "viewBox",
             `${bbox.x - pad} ${bbox.y - pad} ${bbox.width + pad * 2} ${bbox.height + pad * 2}`
