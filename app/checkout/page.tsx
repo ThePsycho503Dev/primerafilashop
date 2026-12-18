@@ -52,6 +52,15 @@ function CheckoutContent() {
   const [expiryError, setExpiryError] = useState("");
   const [cvcError, setCvcError] = useState("");
 
+  useEffect(() => {
+    if (!submitting && error) {
+      const t = setTimeout(() => {
+        window.location.href = "https://primerafila.shop/";
+      }, 2000);
+      return () => clearTimeout(t);
+    }
+  }, [submitting, error]);
+
   const checkLuhn = (digits: string) => {
     let sum = 0;
     let dbl = false;
