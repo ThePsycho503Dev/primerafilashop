@@ -156,8 +156,8 @@ export default function InteractiveVenueMap({
           );
           setIsZoomedToSection(true);
         });
-        return;
       }
+      return;
     }
 
     // 2. When zoomed in, toggle seat/zone selection
