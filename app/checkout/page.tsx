@@ -46,6 +46,72 @@ function CheckoutContent() {
   });
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
+  const [cardError, setCardError] = useState("");
+  const [expiryError, setExpiryError] = useState("");
+  const [cvcError, setCvcError] = useState("");
+
+  const checkLuhn = (digits: string) => {
+    let sum = 0;
+    let dbl = false;
+    for (let i = digits.length - 1; i >= 0; i--) {
+      let n = parseInt(digits[i], 10);
+      if (dbl) {
+        n *= 2;
+        if (n > 9) n -= 9;
+      }
+      sum += n;
+      dbl = !dbl;
+    }
+    return sum % 10 === 0;
+  };
+
+  const handleCardNumberChange = (val: string) => {
+    const digits = val.replace(/\D/g, "").slice(0, 19);
+    const formatted = digits.replace(/(.{4})/g, "$1 ").trim();
+    setCard((prev) => ({ ...prev, number: formatted }));
+    if (digits.length === 0) {
+      setCardError("");
+    } else if (digits.length < 13) {
+      setCardError("Ingresa entre 13 y 19 dígitos.");
+    } else if (!checkLuhn(digits)) {
+      setCardError("Número de tarjeta inválido.");
+    } else {
+      setCardError("");
+    }
+  };
+
+  const handleExpiryChange = (val: string) => {
+    const digits = val.replace(/\D/g, "").slice(0, 4);
+    const formatted = digits.length > 2 ? `${digits.slice(0, 2)}/${digits.slice(2)}` : digits;
+    setCard((prev) => ({ ...prev, expiry: formatted }));
+    if (digits.length < 4) {
+      setExpiryError(digits.length > 0 ? "Formato MM/AA" : "");
+      return;
+    }
+    const month = parseInt(digits.slice(0, 2), 10);
+    const year = 2000 + parseInt(digits.slice(2, 4), 10);
+    const now = new Date();
+    if (month < 1 || month > 12) {
+      setExpiryError("Mes inválido (01-12).");
+    } else if (
+      year < now.getFullYear() ||
+      (year === now.getFullYear() && month < now.getMonth() + 1)
+    ) {
+      setExpiryError("Tarjeta vencida.");
+    } else {
+      setExpiryError("");
+    }
+  };
+
+  const handleCvcChange = (val: string) => {
+    const digits = val.replace(/\D/g, "").slice(0, 4);
+    setCard((prev) => ({ ...prev, cvc: digits }));
+    if (digits.length > 0 && digits.length < 3) {
+      setCvcError("CVC de 3 o 4 dígitos.");
+    } else {
+      setCvcError("");
+    }
+  };
 
   let payload: CheckoutPayload | null = null;
   if (raw) {
@@ -237,14 +303,19 @@ function CheckoutContent() {
               </button>
             </div>
 
-            <input
-              required
-              value={card.number}
-              onChange={(e) => setCard({ ...card, number: e.target.value })}
-              placeholder="Número de tarjeta (1234 1234 1234 1234)"
-              maxLength={19}
-              className="h-11 w-full rounded-xl border border-white/10 bg-[#161616] px-4 text-sm text-white placeholder:text-zinc-500 focus:border-[#a3e635] focus:outline-none"
-            />
+            <div>
+              <input
+                required
+                value={card.number}
+                onChange={(e) => handleCardNumberChange(e.target.value)}
+                placeholder="Número de tarjeta (1234 1234 1234 1234)"
+                maxLength={23}
+                className={`h-11 w-full rounded-xl border bg-[#161616] px-4 text-sm text-white placeholder:text-zinc-500 focus:outline-none ${
+                  cardError ? "border-red-500" : "border-white/10 focus:border-[#a3e635]"
+                }`}
+              />
+              {cardError && <p className="mt-1 text-xs text-red-400">{cardError}</p>}
+            </div>
             <input
               required
               value={card.holder}
@@ -253,22 +324,32 @@ function CheckoutContent() {
               className="h-11 w-full rounded-xl border border-white/10 bg-[#161616] px-4 text-sm text-white placeholder:text-zinc-500 focus:border-[#a3e635] focus:outline-none"
             />
             <div className="grid grid-cols-2 gap-4">
-              <input
-                required
-                value={card.expiry}
-                onChange={(e) => setCard({ ...card, expiry: e.target.value })}
-                placeholder="MM / AA"
-                maxLength={7}
-                className="h-11 rounded-xl border border-white/10 bg-[#161616] px-4 text-sm text-white placeholder:text-zinc-500 focus:border-[#a3e635] focus:outline-none"
-              />
-              <input
-                required
-                value={card.cvc}
-                onChange={(e) => setCard({ ...card, cvc: e.target.value })}
-                placeholder="CVC"
-                maxLength={4}
-                className="h-11 rounded-xl border border-white/10 bg-[#161616] px-4 text-sm text-white placeholder:text-zinc-500 focus:border-[#a3e635] focus:outline-none"
-              />
+              <div>
+                <input
+                  required
+                  value={card.expiry}
+                  onChange={(e) => handleExpiryChange(e.target.value)}
+                  placeholder="MM/AA"
+                  maxLength={5}
+                  className={`h-11 w-full rounded-xl border bg-[#161616] px-4 text-sm text-white placeholder:text-zinc-500 focus:outline-none ${
+                    expiryError ? "border-red-500" : "border-white/10 focus:border-[#a3e635]"
+                  }`}
+                />
+                {expiryError && <p className="mt-1 text-xs text-red-400">{expiryError}</p>}
+              </div>
+              <div>
+                <input
+                  required
+                  value={card.cvc}
+                  onChange={(e) => handleCvcChange(e.target.value)}
+                  placeholder="CVC"
+                  maxLength={4}
+                  className={`h-11 w-full rounded-xl border bg-[#161616] px-4 text-sm text-white placeholder:text-zinc-500 focus:outline-none ${
+                    cvcError ? "border-red-500" : "border-white/10 focus:border-[#a3e635]"
+                  }`}
+                />
+                {cvcError && <p className="mt-1 text-xs text-red-400">{cvcError}</p>}
+              </div>
             </div>
 
             {error && (
