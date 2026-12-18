@@ -59,7 +59,12 @@ export default function InteractiveVenueMap({
     if (!svg.getAttribute("viewBox")) {
       svg.setAttribute("viewBox", defaultViewBox);
     }
-  }, [svgHtml, defaultViewBox]);
+    if (mapUrl.includes("forum-majadas")) {
+      svg.querySelectorAll("path").forEach((p) => {
+        p.style.display = "none";
+      });
+    }
+  }, [svgHtml, defaultViewBox, mapUrl]);
 
   const getSvgEl = (): SVGSVGElement | null => {
     return containerRef.current?.querySelector("svg") || null;
