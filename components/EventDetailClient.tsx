@@ -102,14 +102,19 @@ export default function EventDetailClient({ event, otherEvents }: EventDetailCli
             </div>
 
             {/* Mapa del recinto */}
-            {event.venue.toLowerCase().includes("cementos progreso") && (
+            {(event.venue.toLowerCase().includes("cementos progreso") ||
+              event.venue.toLowerCase().includes("forum majadas")) && (
               <div className="mt-6 overflow-hidden rounded-2xl border border-white/10 bg-white p-4">
                 <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-zinc-500">
-                  Mapa del recinto · Estadio Cementos Progreso
+                  Mapa del recinto · {event.venue}
                 </p>
                 <img
-                  src="/maps/cementos-progreso.svg"
-                  alt="Mapa Estadio Cementos Progreso"
+                  src={
+                    event.venue.toLowerCase().includes("cementos progreso")
+                      ? "/maps/cementos-progreso.svg"
+                      : "/maps/forum-majadas.svg"
+                  }
+                  alt={`Mapa ${event.venue}`}
                   className="mx-auto max-h-80 w-full object-contain"
                 />
               </div>
