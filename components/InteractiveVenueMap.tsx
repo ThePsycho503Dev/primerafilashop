@@ -167,7 +167,7 @@ export default function InteractiveVenueMap({
 
     if (!target) return;
     const tag = target.tagName.toLowerCase();
-    if (!["path", "rect", "circle", "polygon", "ellipse"].includes(tag)) return;
+    if (tag !== "circle" || !target.classList.contains("seat")) return;
 
     // 2. When zoomed in, determine category index by vertical position in SVG and toggle seat
     const vb = defaultViewBox.split(/[\s,]+/).map(Number);

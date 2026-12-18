@@ -104,11 +104,14 @@ export default function EventDetailClient({ event, otherEvents }: EventDetailCli
 
             {/* Mapa del recinto */}
             {(event.venue.toLowerCase().includes("cementos progreso") ||
-              event.venue.toLowerCase().includes("forum majadas")) && (
+              event.venue.toLowerCase().includes("forum majadas") ||
+              event.venue.toLowerCase().includes("cuscatl")) && (
               <InteractiveVenueMap
                 mapUrl={
                   event.venue.toLowerCase().includes("cementos progreso")
                     ? "/maps/cementos-progreso.svg"
+                    : event.venue.toLowerCase().includes("cuscatl")
+                    ? "/maps/estadio-cuscatlan.svg"
                     : "/maps/forum-majadas.svg"
                 }
                 venueName={event.venue}
@@ -116,19 +119,30 @@ export default function EventDetailClient({ event, otherEvents }: EventDetailCli
                 onSelectZone={(idx) => {
                   const sec = event.sections[idx] || event.sections[0];
                   if (sec) {
-                    handleQty(sec.name, (quantities[sec.name] || 0) + 1);
+                    setQuantities((prev) => ({
+                      ...prev,
+                      [sec.name]: Math.min(10, (prev[sec.name] || 0) + 1),
+                    }));
                   }
                 }}
                 onDeselectZone={(idx) => {
                   const sec = event.sections[idx] || event.sections[0];
                   if (sec) {
-                    handleQty(sec.name, Math.max(0, (quantities[sec.name] || 0) - 1));
+                    setQuantities((prev) => ({
+                      ...prev,
+                      [sec.name]: Math.max(0, (prev[sec.name] || 0) - 1),
+                    }));
                   }
                 }}
               />
             )}
 
-            {/* Localidades y precios */}
+            {/* Localidades y precios (solo cuando no hay mapa interactivo) */}
+            {!(
+              event.venue.toLowerCase().includes("cementos progreso") ||
+              event.venue.toLowerCase().includes("forum majadas") ||
+              event.venue.toLowerCase().includes("cuscatl")
+            ) && (
             <div className="mt-8">
               <h2 className="font-display text-xl font-bold text-white">
                 Localidades y precios
@@ -175,6 +189,8 @@ export default function EventDetailClient({ event, otherEvents }: EventDetailCli
                   </div>
                 ))}
               </div>
+            </div>
+            )}
 
               {event.status === "upcoming" && (
                 <div className="mt-6 flex flex-col items-stretch justify-between gap-4 rounded-2xl border border-white/10 bg-[#1a1a1a] p-5 sm:flex-row sm:items-center">
@@ -199,7 +215,6 @@ export default function EventDetailClient({ event, otherEvents }: EventDetailCli
             </div>
           </div>
         </div>
-      </div>
 
       {/* Acerca del evento & Importante */}
       <div className="mt-12 grid grid-cols-1 gap-8 lg:grid-cols-2">
