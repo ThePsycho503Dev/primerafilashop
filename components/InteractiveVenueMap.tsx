@@ -71,24 +71,25 @@ export default function InteractiveVenueMap({
     const tag = target.tagName.toLowerCase();
     if (!["path", "rect", "circle", "polygon", "ellipse"].includes(tag)) return;
 
-    // 1. If not zoomed yet, autozoom to the clicked element/section using getBBox()
+    // 1. If not zoomed yet, autozoom 4x centered exactly where the user clicked
     if (!isZoomedToSection) {
-      const svgVb = (svg.getAttribute("viewBox") || defaultViewBox).split(/[\s,]+/).map(Number);
-      const totalW = svgVb[2] || 1000;
-      const totalH = svgVb[3] || 1000;
-
-      const el = target as unknown as SVGGraphicsElement;
-      if (el && typeof el.getBBox === "function") {
-        const bbox = el.getBBox();
-        if (bbox.width > 0 && bbox.height > 0 && bbox.width < totalW * 0.85 && bbox.height < totalH * 0.85) {
-          const pad = Math.max(bbox.width, bbox.height) * 0.25;
-          svg.setAttribute(
-            "viewBox",
-            `${bbox.x - pad} ${bbox.y - pad} ${bbox.width + pad * 2} ${bbox.height + pad * 2}`
-          );
-          setIsZoomedToSection(true);
-          return;
-        }
+      const vb = defaultViewBox.split(/[\s,]+/).map(Number);
+      const totalW = vb[2] || 1000;
+      const totalH = vb[3] || 1000;
+      const ctm = svg.getScreenCTM();
+      if (ctm) {
+        const pt = svg.createSVGPoint();
+        pt.x = e.clientX;
+        pt.y = e.clientY;
+        const svgPt = pt.matrixTransform(ctm.inverse());
+        const nw = totalW * 0.25;
+        const nh = totalH * 0.25;
+        svg.setAttribute(
+          "viewBox",
+          `${svgPt.x - nw / 2} ${svgPt.y - nh / 2} ${nw} ${nh}`
+        );
+        setIsZoomedToSection(true);
+        return;
       }
     }
 
