@@ -13,7 +13,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const res = await fetch(`${supabaseUrl}/rest/v1/orders`, {
+    const res = await fetch(`${supabaseUrl}/rest/v1/payments`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
