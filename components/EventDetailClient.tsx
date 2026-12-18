@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Calendar, Clock, MapPin, ArrowLeft, ArrowRight, ShieldCheck } from "lucide-react";
 import { PrimeraFilaEvent } from "@/lib/events";
+import InteractiveVenueMap from "@/components/InteractiveVenueMap";
 
 interface EventDetailClientProps {
   event: PrimeraFilaEvent;
@@ -104,20 +105,20 @@ export default function EventDetailClient({ event, otherEvents }: EventDetailCli
             {/* Mapa del recinto */}
             {(event.venue.toLowerCase().includes("cementos progreso") ||
               event.venue.toLowerCase().includes("forum majadas")) && (
-              <div className="mt-6 overflow-hidden rounded-2xl border border-white/10 bg-white p-4">
-                <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-zinc-500">
-                  Mapa del recinto · {event.venue}
-                </p>
-                <img
-                  src={
-                    event.venue.toLowerCase().includes("cementos progreso")
-                      ? "/maps/cementos-progreso.svg"
-                      : "/maps/forum-majadas.svg"
+              <InteractiveVenueMap
+                mapUrl={
+                  event.venue.toLowerCase().includes("cementos progreso")
+                    ? "/maps/cementos-progreso.svg"
+                    : "/maps/forum-majadas.svg"
+                }
+                venueName={event.venue}
+                onSelectZone={() => {
+                  const firstSection = event.sections[0];
+                  if (firstSection) {
+                    handleQty(firstSection.name, (quantities[firstSection.name] || 0) + 1);
                   }
-                  alt={`Mapa ${event.venue}`}
-                  className="mx-auto max-h-80 w-full object-contain"
-                />
-              </div>
+                }}
+              />
             )}
 
             {/* Localidades y precios */}
