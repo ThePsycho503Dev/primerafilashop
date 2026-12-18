@@ -101,6 +101,20 @@ export default function EventDetailClient({ event, otherEvents }: EventDetailCli
               </div>
             </div>
 
+            {/* Mapa del recinto */}
+            {event.venue.toLowerCase().includes("cementos progreso") && (
+              <div className="mt-6 overflow-hidden rounded-2xl border border-white/10 bg-white p-4">
+                <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-zinc-500">
+                  Mapa del recinto · Estadio Cementos Progreso
+                </p>
+                <img
+                  src="/maps/cementos-progreso.svg"
+                  alt="Mapa Estadio Cementos Progreso"
+                  className="mx-auto max-h-80 w-full object-contain"
+                />
+              </div>
+            )}
+
             {/* Localidades y precios */}
             <div className="mt-8">
               <h2 className="font-display text-xl font-bold text-white">
