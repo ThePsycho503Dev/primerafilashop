@@ -190,8 +190,7 @@ export default function InteractiveVenueMap({
 
     const id =
       target.getAttribute("id") ||
-      target.closest("[id]")?.getAttribute("id") ||
-      `seat-${Math.round(e.clientX)}-${Math.round(e.clientY)}`;
+      `seat-${target.getAttribute("cx") || Math.round(e.clientX)}-${target.getAttribute("cy") || Math.round(e.clientY)}`;
 
     if (selectedIds.includes(id)) {
       target.style.fill = "";
