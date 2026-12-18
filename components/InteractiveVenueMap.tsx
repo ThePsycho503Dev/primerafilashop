@@ -6,13 +6,15 @@ import { ZoomIn, ZoomOut, RotateCcw, ArrowLeft } from "lucide-react";
 interface InteractiveVenueMapProps {
   mapUrl: string;
   venueName: string;
-  onSelectZone: () => void;
-  onDeselectZone?: () => void;
+  sectionsCount?: number;
+  onSelectZone: (sectionIndex: number) => void;
+  onDeselectZone?: (sectionIndex: number) => void;
 }
 
 export default function InteractiveVenueMap({
   mapUrl,
   venueName,
+  sectionsCount = 1,
   onSelectZone,
   onDeselectZone,
 }: InteractiveVenueMapProps) {
@@ -136,7 +138,7 @@ export default function InteractiveVenueMap({
     const tag = target.tagName.toLowerCase();
     if (!["path", "rect", "circle", "polygon", "ellipse"].includes(tag)) return;
 
-    // 1. Autozoom 4x centered on the exact clicked point using getScreenCTM().inverse()
+    // 1. Ultrazoom 6x centered on the exact clicked point + expand map container
     if (!isZoomedToSection) {
       const vb = defaultViewBox.split(/[\s,]+/).map(Number);
       const totalW = vb[2] || 1000;
@@ -147,36 +149,54 @@ export default function InteractiveVenueMap({
         pt.x = e.clientX;
         pt.y = e.clientY;
         const svgPt = pt.matrixTransform(ctm.inverse());
-        const nw = totalW * 0.25;
-        const nh = totalH * 0.25;
+        const nw = totalW / 6;
+        const nh = totalH / 6;
+        setIsZoomedToSection(true);
         requestAnimationFrame(() => {
           svg.setAttribute(
             "viewBox",
             `${svgPt.x - nw / 2} ${svgPt.y - nh / 2} ${nw} ${nh}`
           );
-          setIsZoomedToSection(true);
         });
       }
       return;
     }
 
-    // 2. When zoomed in, toggle seat/zone selection
+    // 2. When zoomed in, determine category index by vertical position in SVG and toggle seat
+    const vb = defaultViewBox.split(/[\s,]+/).map(Number);
+    const minY = vb[1] || 0;
+    const totalH = vb[3] || 1000;
+    let sectionIndex = 0;
+    const ctm = svg.getScreenCTM();
+    if (ctm && sectionsCount > 1) {
+      const pt = svg.createSVGPoint();
+      pt.x = e.clientX;
+      pt.y = e.clientY;
+      const svgPt = pt.matrixTransform(ctm.inverse());
+      const ratio = Math.max(0, Math.min(0.999, (svgPt.y - minY) / totalH));
+      // Top = highest tier (last section), Bottom = General (first section)
+      sectionIndex = Math.min(
+        sectionsCount - 1,
+        Math.max(0, Math.floor((1 - ratio) * sectionsCount))
+      );
+    }
+
     const id =
       target.getAttribute("id") ||
       target.closest("[id]")?.getAttribute("id") ||
-      `seat-${Math.random().toString(36).slice(2, 7)}`;
+      `seat-${Math.round(e.clientX)}-${Math.round(e.clientY)}`;
 
     if (selectedIds.includes(id)) {
       target.style.fill = "";
       target.style.stroke = "";
       setSelectedIds((prev) => prev.filter((x) => x !== id));
-      onDeselectZone?.();
+      onDeselectZone?.(sectionIndex);
     } else {
       target.style.fill = "#a3e635";
       target.style.stroke = "#ffffff";
       target.style.strokeWidth = "2";
       setSelectedIds((prev) => [...prev, id]);
-      onSelectZone();
+      onSelectZone(sectionIndex);
     }
   };
 
@@ -233,7 +253,9 @@ export default function InteractiveVenueMap({
       </div>
 
       <div
-        className="relative h-80 w-full overflow-hidden bg-[#121212] p-3 select-none"
+        className={`relative w-full overflow-hidden bg-[#121212] p-3 select-none transition-all duration-300 ${
+          isZoomedToSection ? "h-[560px]" : "h-80"
+        }`}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}

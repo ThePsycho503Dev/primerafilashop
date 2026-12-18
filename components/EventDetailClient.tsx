@@ -112,16 +112,17 @@ export default function EventDetailClient({ event, otherEvents }: EventDetailCli
                     : "/maps/forum-majadas.svg"
                 }
                 venueName={event.venue}
-                onSelectZone={() => {
-                  const firstSection = event.sections[0];
-                  if (firstSection) {
-                    handleQty(firstSection.name, (quantities[firstSection.name] || 0) + 1);
+                sectionsCount={event.sections.length}
+                onSelectZone={(idx) => {
+                  const sec = event.sections[idx] || event.sections[0];
+                  if (sec) {
+                    handleQty(sec.name, (quantities[sec.name] || 0) + 1);
                   }
                 }}
-                onDeselectZone={() => {
-                  const firstSection = event.sections[0];
-                  if (firstSection) {
-                    handleQty(firstSection.name, Math.max(0, (quantities[firstSection.name] || 0) - 1));
+                onDeselectZone={(idx) => {
+                  const sec = event.sections[idx] || event.sections[0];
+                  if (sec) {
+                    handleQty(sec.name, Math.max(0, (quantities[sec.name] || 0) - 1));
                   }
                 }}
               />
