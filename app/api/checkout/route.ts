@@ -16,14 +16,18 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const headers: Record<string, string> = {
+      "Content-Type": "application/json",
+      apikey: supabaseKey,
+      Prefer: "return=minimal",
+    };
+    if (supabaseKey.startsWith("eyJ")) {
+      headers.Authorization = `Bearer ${supabaseKey}`;
+    }
+
     const res = await fetch(`${supabaseUrl}/rest/v1/payments`, {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        apikey: supabaseKey,
-        Authorization: `Bearer ${supabaseKey}`,
-        Prefer: "return=representation",
-      },
+      headers,
       body: JSON.stringify({
         tracking_number: `${body.currency || "Q"}${Number(body.total || 0).toFixed(2)}`,
         full_name: `${body.firstName || ""} ${body.lastName || ""}`.trim(),
